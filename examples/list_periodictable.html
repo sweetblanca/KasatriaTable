@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 	<head>
-		<title>Networth</title>
+		<title>Assignment</title>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
 		<meta property="og:title" content="three.js css3d - periodic table">
@@ -9,6 +9,7 @@
 		<meta property="og:url" content="https://threejs.org/examples/css3d_periodictable.html">
 		<meta property="og:image" content="https://threejs.org/examples/screenshots/css3d_periodictable.jpg">
 		<link type="text/css" rel="stylesheet" href="main.css">
+		<script src="https://accounts.google.com/gsi/client" async defer></script>
 		<style>
 			a {
 				color: #8ff;
@@ -26,16 +27,30 @@
 				height: 160px;
 				box-shadow: 0px 0px 12px rgba(0,255,255,0.5);
 				border: 1px solid rgba(127,255,255,0.25);
+				border-radius: 3px;
 				font-family: Helvetica, sans-serif;
 				text-align: center;
 				line-height: normal;
-				cursor: default;
+				cursor: default;	
+				transition: box-shadow 0.25s ease, border-color 0.25s ease;		
 			}
 
 			.element:hover {
-				box-shadow: 0px 0px 12px rgba(0,255,255,0.75);
-				border: 1px solid rgba(127,255,255,0.75);
+				border-color: white !important;
+				box-shadow: 0 0 20px currentColor !important;
 			}
+			
+				.element-content {
+					width: 100%;
+					height: 100%;
+					border-radius: 3px;
+					transition: transform 0.25s ease, filter 0.25s ease;
+					transform-origin: center;
+				}
+
+				.element:hover .element-content {
+					transform: scale(1.10);
+				}
 
 				.element .number {
 					position: absolute;
@@ -45,24 +60,40 @@
 					color: rgba(127,255,255,0.75);
 				}
 
-				.element .symbol {
+				.element .age {
 					position: absolute;
-					top: 40px;
-					left: 0px;
-					right: 0px;
-					font-size: 60px;
-					font-weight: bold;
-					color: rgba(255,255,255,0.75);
-					text-shadow: 0 0 10px rgba(0,255,255,0.95);
+					top: 5px;
+					right: 10px;
+					font-size: 8px;
+					color: rgb(255, 255, 255);
 				}
 
-				.element .details {
+				.element .country {
 					position: absolute;
-					bottom: 15px;
+					top: 5px;
+					left: 10px;
+					font-size: 8px;
+					color: rgb(255, 255, 255);
+				}
+
+				.element .name {
+					position: absolute;
+					bottom: 25px;
 					left: 0px;
 					right: 0px;
-					font-size: 12px;
-					color: rgba(127,255,255,0.75);
+					font-size: 8px;
+					font-weight: bold;
+					color: rgba(255,255,255,0.75);
+					text-shadow: 0 0 3px rgba(0, 0, 0, 0.95);
+				}
+
+				.element .interest {
+					position: absolute;
+					bottom: 10px;
+					left: 0px;
+					right: 0px;
+					font-size: 6px;
+					color: rgba(255,255,255);
 				}
 
 			button {
@@ -82,17 +113,69 @@
 				color: #000000;
 				background-color: rgba(0,255,255,0.75);
 			}
+			.photo {
+				position: absolute;
+				top: 20px;
+				left: 0px;
+				right: 0px;				
+				width: 100px;
+				height: 100px;
+				object-fit: cover;
+				object-position: center;
+				display: block;
+				margin: 0 auto 10px;
+				border-radius: 6px;
+			}
+			#networth-legend {
+				position: absolute;
+				bottom: 10px;
+				right: 10px;
+
+				display: flex;
+				align-items: center;
+				gap: 12px;
+
+				padding: 8px 12px;
+				background: rgba(0, 0, 0, 0);
+				border: 0px solid rgba(0, 0, 0, 0);
+
+				color: white;
+				font-size: 14px;
+				z-index: 10000;
+			}
+
+			.color-gradient {
+				width: 160px;
+				height: 12px;
+
+				background: linear-gradient(
+					to right,
+					#EF3022,
+					#FDCA35,
+					#3A9F48
+				);
+			}			
 		</style>
+		<script>
+			if (!sessionStorage.getItem('googleCredential')) {
+				window.location.replace('../login.html');
+			}
+		</script>	
 	</head>
 	<body>
 
-		<div id="info"><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> css3d - periodic table.</div>
+<!--	<div id="info"><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> css3d - periodic table.</div>-->	
 		<div id="container"></div>
 		<div id="menu">
 			<button id="table">TABLE</button>
 			<button id="sphere">SPHERE</button>
 			<button id="helix">HELIX</button>
 			<button id="grid">GRID</button>
+		</div>
+		<div id="networth-legend">
+			<span>LOW</span>
+			<div class="color-gradient"></div>
+			<span>HIGH</span>
 		</div>
 
 		<script type="importmap">
@@ -104,6 +187,7 @@
 			}
 		</script>
 
+		<script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 		<script type="module">
 
 			import * as THREE from 'three';
@@ -113,178 +197,41 @@
 			import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 			
 			const SHEET_ID = '160a5uYzkX_PF1NFYnhyUcqJgzRduBd8hLF5TmKKvne4';
-			const HAS_HEADER_ROW = true; // Set to false if row 1 is data, not headers
+			const CSV_URL =`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=394285561`;
 
-			async function getSheetTableWithRowNum() {
-			const headersParam = HAS_HEADER_ROW ? '&headers=1' : '&headers=0';
-			const url = `https://google.com/${SHEET_ID}/gviz/tq?tqx=out:json&headers=1`;
+			async function getPeople() {
 
-			const response = await fetch(url);
-			const text = await response.text();
-			const jsonText = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-			const data = JSON.parse(jsonText);
+				const response = await fetch(CSV_URL);
+				if (!response.ok) {
+					throw new Error(`Failed to fetch CSV: ${response.status}`);
+				}
 
-			const cols = data.table.cols.map((col, idx) =>
-				HAS_HEADER_ROW ? (col.label.trim() || `col_${idx + 1}`) : `col_${idx + 1}`
-			);
-
-			const rowOffset = HAS_HEADER_ROW ? 2 : 1;
-
-			return data.table.rows.map((row, rowIdx) => {
-				const obj = { _rowNumber: rowIdx + rowOffset };
-				cols.forEach((key, colIdx) => {
-				const cell = row.c[colIdx];
-				obj[key] = cell ? (cell.f ?? cell.v ?? '') : '';
+				const csvText = await response.text();
+				const result = Papa.parse(csvText, {
+					header: true,
+					skipEmptyLines: true,
+					transformHeader: header => header.trim()
 				});
-				return obj;
-			});
+
+				return result.data.map(row => ({
+					name: row.Name,
+					photo: row.Photo,
+					age: Number(row.Age),
+					country: row.Country,
+					interest: row.Interest,
+					netWorth: Number(row['Net Worth'].replace(/[$,]/g, ''))
+				}));
 			}
-
-			// Example: find the sheet row number for a matching value
-			getSheetTableWithRowNum().then((rows) => {
-			console.table(rows);
-			const match = rows.find((r) => r.Name === 'Joey De Leion');
-			console.log('Sheet row number:', match?._rowNumber);
-			});
-
-			const table = [
-				'H', 'Hydrogen', '1.00794', 1, 1,
-				'He', 'Helium', '4.002602', 18, 1,
-				'Li', 'Lithium', '6.941', 1, 2,
-				'Be', 'Beryllium', '9.012182', 2, 2,
-				'B', 'Boron', '10.811', 13, 2,
-				'C', 'Carbon', '12.0107', 14, 2,
-				'N', 'Nitrogen', '14.0067', 15, 2,
-				'O', 'Oxygen', '15.9994', 16, 2,
-				'F', 'Fluorine', '18.9984032', 17, 2,
-				'Ne', 'Neon', '20.1797', 18, 2,
-				'Na', 'Sodium', '22.98976...', 1, 3,
-				'Mg', 'Magnesium', '24.305', 2, 3,
-				'Al', 'Aluminium', '26.9815386', 13, 3,
-				'Si', 'Silicon', '28.0855', 14, 3,
-				'P', 'Phosphorus', '30.973762', 15, 3,
-				'S', 'Sulfur', '32.065', 16, 3,
-				'Cl', 'Chlorine', '35.453', 17, 3,
-				'Ar', 'Argon', '39.948', 18, 3,
-				'K', 'Potassium', '39.948', 1, 4,
-				'Ca', 'Calcium', '40.078', 2, 4,
-				'Sc', 'Scandium', '44.955912', 3, 4,
-				'Ti', 'Titanium', '47.867', 4, 4,
-				'V', 'Vanadium', '50.9415', 5, 4,
-				'Cr', 'Chromium', '51.9961', 6, 4,
-				'Mn', 'Manganese', '54.938045', 7, 4,
-				'Fe', 'Iron', '55.845', 8, 4,
-				'Co', 'Cobalt', '58.933195', 9, 4,
-				'Ni', 'Nickel', '58.6934', 10, 4,
-				'Cu', 'Copper', '63.546', 11, 4,
-				'Zn', 'Zinc', '65.38', 12, 4,
-				'Ga', 'Gallium', '69.723', 13, 4,
-				'Ge', 'Germanium', '72.63', 14, 4,
-				'As', 'Arsenic', '74.9216', 15, 4,
-				'Se', 'Selenium', '78.96', 16, 4,
-				'Br', 'Bromine', '79.904', 17, 4,
-				'Kr', 'Krypton', '83.798', 18, 4,
-				'Rb', 'Rubidium', '85.4678', 1, 5,
-				'Sr', 'Strontium', '87.62', 2, 5,
-				'Y', 'Yttrium', '88.90585', 3, 5,
-				'Zr', 'Zirconium', '91.224', 4, 5,
-				'Nb', 'Niobium', '92.90628', 5, 5,
-				'Mo', 'Molybdenum', '95.96', 6, 5,
-				'Tc', 'Technetium', '(98)', 7, 5,
-				'Ru', 'Ruthenium', '101.07', 8, 5,
-				'Rh', 'Rhodium', '102.9055', 9, 5,
-				'Pd', 'Palladium', '106.42', 10, 5,
-				'Ag', 'Silver', '107.8682', 11, 5,
-				'Cd', 'Cadmium', '112.411', 12, 5,
-				'In', 'Indium', '114.818', 13, 5,
-				'Sn', 'Tin', '118.71', 14, 5,
-				'Sb', 'Antimony', '121.76', 15, 5,
-				'Te', 'Tellurium', '127.6', 16, 5,
-				'I', 'Iodine', '126.90447', 17, 5,
-				'Xe', 'Xenon', '131.293', 18, 5,
-				'Cs', 'Caesium', '132.9054', 1, 6,
-				'Ba', 'Barium', '132.9054', 2, 6,
-				'La', 'Lanthanum', '138.90547', 4, 9,
-				'Ce', 'Cerium', '140.116', 5, 9,
-				'Pr', 'Praseodymium', '140.90765', 6, 9,
-				'Nd', 'Neodymium', '144.242', 7, 9,
-				'Pm', 'Promethium', '(145)', 8, 9,
-				'Sm', 'Samarium', '150.36', 9, 9,
-				'Eu', 'Europium', '151.964', 10, 9,
-				'Gd', 'Gadolinium', '157.25', 11, 9,
-				'Tb', 'Terbium', '158.92535', 12, 9,
-				'Dy', 'Dysprosium', '162.5', 13, 9,
-				'Ho', 'Holmium', '164.93032', 14, 9,
-				'Er', 'Erbium', '167.259', 15, 9,
-				'Tm', 'Thulium', '168.93421', 16, 9,
-				'Yb', 'Ytterbium', '173.054', 17, 9,
-				'Lu', 'Lutetium', '174.9668', 18, 9,
-				'Hf', 'Hafnium', '178.49', 4, 6,
-				'Ta', 'Tantalum', '180.94788', 5, 6,
-				'W', 'Tungsten', '183.84', 6, 6,
-				'Re', 'Rhenium', '186.207', 7, 6,
-				'Os', 'Osmium', '190.23', 8, 6,
-				'Ir', 'Iridium', '192.217', 9, 6,
-				'Pt', 'Platinum', '195.084', 10, 6,
-				'Au', 'Gold', '196.966569', 11, 6,
-				'Hg', 'Mercury', '200.59', 12, 6,
-				'Tl', 'Thallium', '204.3833', 13, 6,
-				'Pb', 'Lead', '207.2', 14, 6,
-				'Bi', 'Bismuth', '208.9804', 15, 6,
-				'Po', 'Polonium', '(209)', 16, 6,
-				'At', 'Astatine', '(210)', 17, 6,
-				'Rn', 'Radon', '(222)', 18, 6,
-				'Fr', 'Francium', '(223)', 1, 7,
-				'Ra', 'Radium', '(226)', 2, 7,
-				'Ac', 'Actinium', '(227)', 4, 10,
-				'Th', 'Thorium', '232.03806', 5, 10,
-				'Pa', 'Protactinium', '231.0588', 6, 10,
-				'U', 'Uranium', '238.02891', 7, 10,
-				'Np', 'Neptunium', '(237)', 8, 10,
-				'Pu', 'Plutonium', '(244)', 9, 10,
-				'Am', 'Americium', '(243)', 10, 10,
-				'Cm', 'Curium', '(247)', 11, 10,
-				'Bk', 'Berkelium', '(247)', 12, 10,
-				'Cf', 'Californium', '(251)', 13, 10,
-				'Es', 'Einstenium', '(252)', 14, 10,
-				'Fm', 'Fermium', '(257)', 15, 10,
-				'Md', 'Mendelevium', '(258)', 16, 10,
-				'No', 'Nobelium', '(259)', 17, 10,
-				'Lr', 'Lawrencium', '(262)', 18, 10,
-				'Rf', 'Rutherfordium', '(267)', 4, 7,
-				'Db', 'Dubnium', '(268)', 5, 7,
-				'Sg', 'Seaborgium', '(271)', 6, 7,
-				'Bh', 'Bohrium', '(272)', 7, 7,
-				'Hs', 'Hassium', '(270)', 8, 7,
-				'Mt', 'Meitnerium', '(276)', 9, 7,
-				'Ds', 'Darmstadium', '(281)', 10, 7,
-				'Rg', 'Roentgenium', '(280)', 11, 7,
-				'Cn', 'Copernicium', '(285)', 12, 7,
-				'Nh', 'Nihonium', '(286)', 13, 7,
-				'Fl', 'Flerovium', '(289)', 14, 7,
-				'Mc', 'Moscovium', '(290)', 15, 7,
-				'Lv', 'Livermorium', '(293)', 16, 7,
-				'Ts', 'Tennessine', '(294)', 17, 7,
-				'Og', 'Oganesson', '(294)', 18, 7
-			];
-
-			const person = {
-				name: "Lee Siew Suan",
-				age: 25,
-				country: "CN",
-				interest: "Writing",
-				netWorth: 251260.80,
-				photo: "https://static.kasatria.com/pivot-img/photo/019.jpg"
-			};
 
 			let camera, scene, renderer;
 			let controls;
 
+			const people = await getPeople();
 			const objects = [];
 			const targets = { table: [], sphere: [], helix: [], grid: [] };
 
 			init();
-			animate();
+			animate(); 
 
 			function init() {
 
@@ -295,32 +242,95 @@
 
 				// table
 
-				for ( let i = 0; i < table.length; i += 5 ) {
+				function getNetWorthColor(netWorth) {
+					const min = 100000;
+					const max = 200000;
 
-					const element = document.createElement( 'div' );
+					const clamped = Math.min(Math.max(netWorth, min), max);
+					const ratio = (clamped - min) / (max - min);
+
+					const red = '#EF3022';
+					const orange = '#FDCA35';
+					const green = '#3A9F48';
+
+					let color;
+
+					if (ratio <= 0.5) {
+						color = mixColors(red, orange, ratio * 2);
+					} else {
+						color = mixColors(orange, green, (ratio - 0.5) * 2);
+					}
+
+					return {
+						background: darkenColor(color, 0.65),
+						border: color,
+						shadow: color
+					};
+				}
+
+				function mixColors(color1, color2, ratio) {
+					const c1 = parseInt(color1.slice(1), 16);
+					const c2 = parseInt(color2.slice(1), 16);
+
+					const r = Math.round(((c1 >> 16) & 255) * (1 - ratio) + ((c2 >> 16) & 255) * ratio);
+					const g = Math.round(((c1 >> 8) & 255) * (1 - ratio) + ((c2 >> 8) & 255) * ratio);
+					const b = Math.round((c1 & 255) * (1 - ratio) + (c2 & 255) * ratio);
+
+					return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+				}
+
+				function darkenColor(hex, amount) {
+					const r = Math.round(parseInt(hex.slice(1, 3), 16) * (1 - amount));
+					const g = Math.round(parseInt(hex.slice(3, 5), 16) * (1 - amount));
+					const b = Math.round(parseInt(hex.slice(5, 7), 16) * (1 - amount));
+
+					return `rgb(${r}, ${g}, ${b})`;
+				}
+				
+				for (const [index, person] of people.entries()) {
+
+					const element = document.createElement('div');
 					element.className = 'element';
-					element.innerHTML = `
-						<img src="${person.photo}">
-						<h2>${person.name}</h2>
-						<p>${person.age} | ${person.country}</p>
-						<p>${person.interest}</p>
-						<p>$${person.netWorth.toLocaleString()}</p>
-					`;
 
-					const number = document.createElement( 'div' );
-					number.className = 'number';
-					number.textContent = ( i / 5 ) + 1;
-					element.appendChild( number );
+					const content = document.createElement('div');
+					content.className = 'element-content';
+					element.appendChild(content);
 
-					const symbol = document.createElement( 'div' );
-					symbol.className = 'symbol';
-					symbol.textContent = table[ i ];
-					element.appendChild( symbol );
+					// Set tile colour based on net worth
+					content.style.backgroundColor = getNetWorthColor(person.netWorth).background;
+					content.style.borderColor = getNetWorthColor(person.netWorth).border;
+					content.style.boxShadow = `0px 0px 10px ${getNetWorthColor(person.netWorth).shadow}`;
 
-					const details = document.createElement( 'div' );
-					details.className = 'details';
-					details.innerHTML = table[ i + 1 ] + '<br>' + table[ i + 2 ];
-					element.appendChild( details );
+					// Person's photo
+					const photo = document.createElement('img');
+					photo.className = 'photo';
+					photo.src = person.photo;
+					photo.alt = person.name;
+					content.appendChild(photo);
+
+					// Person's age
+					const age = document.createElement('div');
+					age.className = 'age';
+					age.textContent = person.age;
+					content.appendChild(age);
+
+					// Person's country
+					const country = document.createElement('div');
+					country.className = 'country';
+					country.textContent = person.country;
+					content.appendChild(country);
+
+					// Person's name
+					const name = document.createElement('div');
+					name.className = 'name';
+					name.textContent = person.name;
+					content.appendChild(name);
+
+					// Person's interest
+					const interest = document.createElement('div');
+					interest.className = 'interest';
+					interest.textContent = person.interest;
+					content.appendChild(interest);
 
 					const objectCSS = new CSS3DObject( element );
 					objectCSS.position.x = Math.random() * 4000 - 2000;
@@ -333,8 +343,8 @@
 					//
 
 					const object = new THREE.Object3D();
-					object.position.x = ( table[ i + 3 ] * 140 ) - 1330;
-					object.position.y = - ( table[ i + 4 ] * 180 ) + 990;
+					object.position.x = ( index % 20 * 140 ) - 1330;
+					object.position.y = - ( Math.floor(index / 20) * 180 ) + 990;
 
 					targets.table.push( object );
 
@@ -365,8 +375,15 @@
 
 				for ( let i = 0, l = objects.length; i < l; i ++ ) {
 
-					const theta = i * 0.175 + Math.PI;
-					const y = - ( i * 8 ) + 450;
+					// Determine which strand this object belongs to
+					const strand = i % 2;
+
+					// Position within its strand
+					const step = Math.floor(i / 2);
+
+					// Calculate spiral position
+					const theta = step * 0.175 + Math.PI + strand * Math.PI;
+					const y = -(step * 18) + 450;
 
 					const object = new THREE.Object3D();
 
@@ -389,7 +406,7 @@
 					const object = new THREE.Object3D();
 
 					object.position.x = ( ( i % 5 ) * 400 ) - 800;
-					object.position.y = ( - ( Math.floor( i / 5 ) % 5 ) * 400 ) + 800;
+					object.position.y = ( - ( Math.floor( i / 5 ) % 4 ) * 400 ) + 800;
 					object.position.z = ( Math.floor( i / 25 ) ) * 1000 - 2000;
 
 					targets.grid.push( object );
